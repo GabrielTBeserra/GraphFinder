@@ -65,7 +65,7 @@ function LoginScreen({ onLogin }: { onLogin: (session: Session) => void }) {
       saveSession(session);
       onLogin(session);
     } catch {
-      setError('Credenciais inválidas ou servidor indisponível.');
+      setError('Invalid credentials or server unavailable.');
     } finally {
       setLoading(false);
     }

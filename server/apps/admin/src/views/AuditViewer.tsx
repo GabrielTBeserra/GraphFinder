@@ -58,9 +58,25 @@ export function AuditViewer({ session }: { session: Session }) {
     return () => { cancelled = true; };
   }, [session.token]);
 
+  function exportEvents() {
+    const payload = JSON.stringify({ exported_at: new Date().toISOString(), events }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `audit-events-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <section>
-      <div className="panel-heading"><h2>Mutation audit trail</h2><span>{events.length} recent events</span></div>
+      <div className="panel-heading">
+        <h2>Mutation audit trail</h2>
+        <span>
+          {events.length} recent events{' '}
+          {events.length > 0 && <button className="graph-export" onClick={exportEvents}>Export JSON</button>}
+        </span>
+      </div>
       {error && <p className="operation-message">{error}</p>}
       {loading ? (
         <p className="empty-state">Loading audit trail…</p>

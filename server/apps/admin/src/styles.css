@@ -998,3 +998,7 @@ nav button.active svg, nav button:hover svg { opacity: 1; }
 .webhook-test button { border: 1px solid var(--accent); background: transparent; color: var(--accent); padding: 9px 12px; font-weight: 700; }
 .webhook-test button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .webhook-test button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---------- Generation diff ---------- */
+.generation-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.generation-diff { list-style: none; margin: 10px 0 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm); font: 12px/1.7 var(--font-mono); max-height: 180px; overflow: auto; }

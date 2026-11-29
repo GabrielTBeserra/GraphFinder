@@ -69,6 +69,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
   const [rollbackTarget, setRollbackTarget] = useState<IndexGeneration | null>(null);
   const [rollbackConfirm, setRollbackConfirm] = useState('');
   const [rollbackReason, setRollbackReason] = useState('');
+  const [diffTarget, setDiffTarget] = useState<number | null>(null);
   const [message, setMessage] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [jobQuery, setJobQuery] = useState('');
@@ -262,23 +263,49 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
       </div>
       <div className="generation-block">
         <div className="panel-heading compact-heading"><h3>Index generations</h3><span>{generations.length} recorded</span></div>
-        {generations.map((generation) => (
-          <article className={`generation-row ${generation.is_active ? 'active' : ''}`} key={generation.generation}>
-            <div>
-              <strong>generation {generation.generation}</strong>
-              <div className="job-meta">
-                <span>{generation.status}</span>
-                <span>{generation.embedding_model}</span>
-                <span>published {generation.published_at ? generation.published_at.slice(0, 10) : 'never'}</span>
-                {generation.is_active && <span>active</span>}
+        {generations.map((generation, index) => {
+          const previous = generations[index + 1];
+          const revisions = generation.source_revisions || {};
+          const previousRevisions = previous?.source_revisions || {};
+          const changedPaths = previous ? Object.keys(revisions).filter((path) => revisions[path] !== previousRevisions[path]) : [];
+          const addedPaths = previous ? Object.keys(revisions).filter((path) => !(path in previousRevisions)) : [];
+          const removedPaths = previous ? Object.keys(previousRevisions).filter((path) => !(path in revisions)) : [];
+          return (
+            <article className={`generation-row ${generation.is_active ? 'active' : ''}`} key={generation.generation}>
+              <div>
+                <strong>generation {generation.generation}</strong>
+                <div className="job-meta">
+                  <span>{generation.status}</span>
+                  <span>{generation.embedding_model}</span>
+                  <span>published {generation.published_at ? generation.published_at.slice(0, 10) : 'never'}</span>
+                  <span>{Object.keys(revisions).length} source files</span>
+                  {generation.is_active && <span>active</span>}
+                </div>
+                {generation.error && <p className="job-error">{generation.error}</p>}
+                {previous && diffTarget === generation.generation && (
+                  <ul className="generation-diff">
+                    {changedPaths.map((path) => <li key={path}>~ {path}</li>)}
+                    {addedPaths.map((path) => <li key={path}>+ {path}</li>)}
+                    {removedPaths.map((path) => <li key={path}>- {path}</li>)}
+                    {changedPaths.length + addedPaths.length + removedPaths.length === 0 && (
+                      <li>no file changes vs generation {previous.generation}</li>
+                    )}
+                  </ul>
+                )}
               </div>
-              {generation.error && <p className="job-error">{generation.error}</p>}
-            </div>
-            {!generation.is_active && generation.status === 'archived' && (
-              <button className="danger-button" onClick={() => beginRollback(generation)}>Rollback</button>
-            )}
-          </article>
-        ))}
+              <div className="generation-actions">
+                {previous && (
+                  <button onClick={() => setDiffTarget(diffTarget === generation.generation ? null : generation.generation)}>
+                    {diffTarget === generation.generation ? 'Hide diff' : `Diff vs gen ${previous.generation}`}
+                  </button>
+                )}
+                {!generation.is_active && generation.status === 'archived' && (
+                  <button className="danger-button" onClick={() => beginRollback(generation)}>Rollback</button>
+                )}
+              </div>
+            </article>
+          );
+        })}
         {generations.length === 0 && <p className="empty-state">No generations recorded yet.</p>}
         {rollbackTarget && (
           <div className="rollback-confirm">
