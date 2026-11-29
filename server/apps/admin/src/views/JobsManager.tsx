@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   cancelIndexJob,
   createIndexJob,
@@ -16,6 +16,7 @@ import {
   streamProjectEvents,
 } from '../api';
 import { getProjectHint, setProjectHint } from '../projectHint';
+import { notify } from '../notifications';
 
 function JobError({ job }: { job: IndexJob }) {
   if (!job.error) return null;
@@ -73,6 +74,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
   const [jobQuery, setJobQuery] = useState('');
   const [jobPage, setJobPage] = useState(0);
   const [liveMode, setLiveMode] = useState<'sse' | 'poll'>('poll');
+  const knownJobStates = useRef<Map<string, string> | null>(null);
   const hint = getProjectHint();
   const project = projects.find((item) => item.id === projectId) ?? projects.find((item) => item.id === hint) ?? projects[0];
 
@@ -90,6 +92,28 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
     let cancelled = false;
     let interval: number | undefined;
     const controller = new AbortController();
+    knownJobStates.current = null;
+
+    function ingestJobs(items: IndexJob[]) {
+      if (cancelled) return;
+      const known = knownJobStates.current;
+      const next = new Map(items.map((job) => [job.id, job.status]));
+      if (known !== null) {
+        items.forEach((job) => {
+          const previous = known.get(job.id);
+          if (!previous || previous === job.status) return;
+          if (job.status === 'succeeded') {
+            notify({ kind: 'success', title: 'Index completed', body: `${project.slug} · job ${job.id.slice(0, 8)} finished`, view: 'jobs' });
+          } else if (job.status === 'failed') {
+            notify({ kind: 'danger', title: 'Index failed', body: `${project.slug} · job ${job.id.slice(0, 8)} needs review`, view: 'jobs' });
+          } else if (job.status === 'cancelled') {
+            notify({ kind: 'warning', title: 'Index cancelled', body: `${project.slug} · job ${job.id.slice(0, 8)}`, view: 'jobs' });
+          }
+        });
+      }
+      knownJobStates.current = next;
+      setJobs(items);
+    }
 
     async function load() {
       try {
@@ -98,7 +122,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
           listIndexGenerations(session.token, project.id),
         ]);
         if (!cancelled) {
-          setJobs(items);
+          ingestJobs(items);
           setGenerations(generationItems);
         }
       } catch {
@@ -118,7 +142,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
       project.id,
       (snapshot) => {
         if (!cancelled) {
-          setJobs(snapshot.jobs);
+          ingestJobs(snapshot.jobs);
           setGenerations(snapshot.generations);
         }
       },

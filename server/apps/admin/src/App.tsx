@@ -17,6 +17,8 @@ import { UpdatesPanel } from './UpdatesPanel';
 import { Icon, IconName } from './icons';
 import { applyTheme, loadTheme, ThemeName } from './theme';
 import { CommandPalette, PaletteCommand } from './CommandPalette';
+import { NotificationCenter } from './NotificationCenter';
+import { notify } from './notifications';
 import { setProjectHint } from './projectHint';
 import { OverviewDashboard } from './views/OverviewDashboard';
 import { ProjectsManager } from './views/ProjectsManager';
@@ -210,6 +212,12 @@ function App() {
         }
         updateToastShown.current = true;
         setUpdateToast(true);
+        notify({
+          kind: info.severity === 'security' ? 'danger' : 'info',
+          title: `GraphFinder ${info.tag_name} available`,
+          body: info.severity === 'security' ? 'Security release — review soon.' : 'A new release is ready to deploy.',
+          view: 'updates',
+        });
       })
       .catch(() => undefined);
   }, [session]);
@@ -306,6 +314,7 @@ function App() {
               <Icon name={theme === 'verdant' ? 'sun' : 'moon'} size={15} />
               {theme === 'verdant' ? 'Light' : 'Dark'}
             </button>
+            <NotificationCenter onNavigate={(view) => setActive(view as ViewId)} />
             <button
               className={`session-chip version-chip ${updateStatus?.has_update ? 'has-update' : ''}`}
               onClick={() => setActive('updates')}
