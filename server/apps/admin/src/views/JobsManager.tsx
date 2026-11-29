@@ -13,6 +13,7 @@ import {
   rollbackIndexGeneration,
   Session,
   Source,
+  streamProjectEvents,
 } from '../api';
 
 function JobError({ job }: { job: IndexJob }) {
@@ -70,6 +71,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
   const [statusFilter, setStatusFilter] = useState('all');
   const [jobQuery, setJobQuery] = useState('');
   const [jobPage, setJobPage] = useState(0);
+  const [liveMode, setLiveMode] = useState<'sse' | 'poll'>('poll');
   const project = projects.find((item) => item.id === projectId) ?? projects[0];
 
   useEffect(() => {
@@ -84,6 +86,9 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
   useEffect(() => {
     if (!project) return;
     let cancelled = false;
+    let interval: number | undefined;
+    const controller = new AbortController();
+
     async function load() {
       try {
         const [items, generationItems] = await Promise.all([
@@ -98,11 +103,33 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
         if (!cancelled) setMessage('job polling failed');
       }
     }
-    load();
-    const interval = window.setInterval(load, 1000);
+
+    function startPolling() {
+      if (cancelled || interval !== undefined) return;
+      setLiveMode('poll');
+      interval = window.setInterval(load, 2000);
+    }
+
+    void load();
+    streamProjectEvents(
+      session.token,
+      project.id,
+      (snapshot) => {
+        if (!cancelled) {
+          setJobs(snapshot.jobs);
+          setGenerations(snapshot.generations);
+        }
+      },
+      controller.signal,
+    )
+      .then(() => { if (!cancelled) startPolling(); })
+      .catch(() => { if (!cancelled) startPolling(); });
+    setLiveMode('sse');
+
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      controller.abort();
+      if (interval !== undefined) window.clearInterval(interval);
     };
   }, [session.token, project?.id]);
 
@@ -184,7 +211,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
     <section>
       <div className="panel-heading">
         <h2>Index jobs · {project.slug}</h2>
-        <span>live · 1s</span>
+        <span>{liveMode === 'sse' ? 'live · sse' : 'live · 2s poll'}</span>
       </div>
       <div className="job-toolbar">
         <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>

@@ -1,12 +1,14 @@
+use std::convert::Infallible;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use axum::extract::Request;
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
+use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -17,6 +19,7 @@ use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use sqlx::PgPool;
+use tokio_stream::wrappers::ReceiverStream;
 use tower_http::trace::TraceLayer;
 
 static HTTP_REQUESTS_TOTAL: AtomicU64 = AtomicU64::new(0);
@@ -120,6 +123,7 @@ pub fn router(
         )
         .route("/api/v1/index-jobs/{id}", get(get_index_job))
         .route("/api/v1/index-jobs/{id}/cancel", post(cancel_index_job))
+        .route("/api/v1/projects/{id}/events", get(project_events))
         .route(
             "/api/v1/projects/{id}/vault/documents",
             post(upsert_vault_document),
@@ -2279,6 +2283,75 @@ async fn cancel_index_job(
     } else {
         Err((StatusCode::CONFLICT, "job is not cancellable"))
     }
+}
+
+/// Server-sent events stream for a project: emits a `snapshot` event
+/// (`{"jobs":[...],"generations":[...]}`) whenever jobs or generations change,
+/// so the admin console updates in real time without client polling.
+async fn project_events(
+    State(pool): State<PgPool>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(project_id): axum::extract::Path<uuid::Uuid>,
+) -> Result<impl IntoResponse, (StatusCode, &'static str)> {
+    let principal = require_principal(&pool, &headers).await?;
+    authorize_project_or_error(&pool, &principal, project_id, gf_storage::SCOPE_SEARCH_READ)
+        .await?;
+
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(8);
+    tokio::spawn(async move {
+        let mut last_payload = String::new();
+        let mut failures = 0u32;
+        loop {
+            let snapshot = async {
+                let project = gf_storage::get_project(&pool, project_id)
+                    .await?
+                    .ok_or_else(|| gf_storage::StorageError::Conflict("project not found".into()))?;
+                let jobs = gf_storage::list_index_jobs(&pool, project_id).await?;
+                let generations = gf_storage::list_index_generations(&pool, project_id).await?;
+                Ok::<_, gf_storage::StorageError>((project.active_generation, jobs, generations))
+            }
+            .await;
+            match snapshot {
+                Ok((active_generation, jobs, generations)) => {
+                    failures = 0;
+                    let payload = serde_json::json!({
+                        "jobs": jobs.into_iter().map(IndexJobResponse::from).collect::<Vec<_>>(),
+                        "generations": generations
+                            .into_iter()
+                            .map(|generation| generation_response(generation, active_generation))
+                            .collect::<Vec<_>>(),
+                    })
+                    .to_string();
+                    if payload != last_payload {
+                        last_payload = payload.clone();
+                        if tx
+                            .send(Ok(Event::default().event("snapshot").data(payload)))
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                }
+                Err(_) => {
+                    failures += 1;
+                    if failures >= 5 {
+                        let _ = tx
+                            .send(Ok(Event::default().event("error").data("event stream database failures")))
+                            .await;
+                        break;
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(800)).await;
+        }
+    });
+
+    Ok(Sse::new(ReceiverStream::new(rx)).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("keep-alive"),
+    ))
 }
 
 async fn mcp(

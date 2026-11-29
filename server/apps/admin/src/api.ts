@@ -248,6 +248,51 @@ export function cancelIndexJob(token: string, jobId: string) {
   return request<void>(`/api/v1/index-jobs/${jobId}/cancel`, { method: 'POST' }, token);
 }
 
+export type ProjectEventsSnapshot = {
+  jobs: IndexJob[];
+  generations: IndexGeneration[];
+};
+
+/**
+ * Reads the SSE stream for a project via fetch (EventSource cannot send the
+ * Authorization header). Calls onSnapshot for every `snapshot` event; resolves
+ * when the stream closes or rejects on transport errors.
+ */
+export async function streamProjectEvents(
+  token: string,
+  projectId: string,
+  onSnapshot: (snapshot: ProjectEventsSnapshot) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/v1/projects/${projectId}/events`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal,
+  });
+  if (!response.ok || !response.body) throw new Error(`event stream failed with ${response.status}`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary: number;
+    while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      let event = '';
+      const data: string[] = [];
+      for (const line of frame.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+      }
+      if (event === 'snapshot' && data.length > 0) {
+        onSnapshot(JSON.parse(data.join('\n')) as ProjectEventsSnapshot);
+      }
+    }
+  }
+}
+
 export type ApiToken = {
   id: string;
   user_id?: string | null;
