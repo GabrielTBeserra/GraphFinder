@@ -5,9 +5,13 @@ import {
   SearchHit,
   Session,
 } from '../api';
+import { getProjectHint, setProjectHint } from '../projectHint';
 
 export function SearchLab({ session, projects }: { session: Session; projects: Project[] }) {
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? '');
+  const [projectId, setProjectId] = useState(() => {
+    const hint = getProjectHint();
+    return projects.some((project) => project.id === hint) ? hint : (projects[0]?.id ?? '');
+  });
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState('hybrid');
   const [language, setLanguage] = useState('');
@@ -48,7 +52,7 @@ export function SearchLab({ session, projects }: { session: Session; projects: P
       <div className="panel-heading"><h2>Search inspection</h2><span>active generation only</span></div>
       <form className="search-console" onSubmit={submit}>
         <div className="search-query-row">
-          <select value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <select value={projectId} onChange={(event) => { setProjectId(event.target.value); setProjectHint(event.target.value); }}>
             {projects.map((project) => <option key={project.id} value={project.id}>{project.slug}</option>)}
           </select>
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="semantic query, symbol, concept or phrase" required />

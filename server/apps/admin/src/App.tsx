@@ -16,6 +16,8 @@ import { GraphViewer } from './GraphViewer';
 import { UpdatesPanel } from './UpdatesPanel';
 import { Icon, IconName } from './icons';
 import { applyTheme, loadTheme, ThemeName } from './theme';
+import { CommandPalette, PaletteCommand } from './CommandPalette';
+import { setProjectHint } from './projectHint';
 import { OverviewDashboard } from './views/OverviewDashboard';
 import { ProjectsManager } from './views/ProjectsManager';
 import { SourcesManager } from './views/SourcesManager';
@@ -151,6 +153,7 @@ function App() {
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [updateToast, setUpdateToast] = useState(false);
   const [theme, setTheme] = useState<ThemeName>(() => loadTheme());
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const updateToastShown = useRef(false);
 
   useEffect(() => { applyTheme(theme); }, [theme]);
@@ -166,6 +169,17 @@ function App() {
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -206,6 +220,38 @@ function App() {
     ['Control plane', status === 'error' ? 'degraded' : 'online'],
   ], [projects, status]);
 
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const base: PaletteCommand[] = allNavItems.map((item) => ({
+      id: `nav:${item.id}`,
+      label: `Go to ${item.label}`,
+      hint: 'view',
+      icon: item.icon,
+      keywords: item.id,
+      run: () => setActive(item.id),
+    }));
+    projects.forEach((project) => {
+      const openIn = (view: ViewId) => () => { setProjectHint(project.id); setActive(view); };
+      base.push(
+        { id: `jobs:${project.id}`, label: `Index jobs · ${project.slug}`, hint: 'project', icon: 'jobs', keywords: `project ${project.name} ${project.slug} index run`, run: openIn('jobs') },
+        { id: `graph:${project.id}`, label: `Graph · ${project.slug}`, hint: 'project', icon: 'graph', keywords: `project ${project.name} ${project.slug} nodes`, run: openIn('graph') },
+        { id: `sources:${project.id}`, label: `Sources · ${project.slug}`, hint: 'project', icon: 'sources', keywords: `project ${project.name} ${project.slug} git repositories`, run: openIn('sources') },
+        { id: `search:${project.id}`, label: `Search lab · ${project.slug}`, hint: 'project', icon: 'search', keywords: `project ${project.name} ${project.slug} query`, run: openIn('search') },
+      );
+    });
+    base.push(
+      {
+        id: 'theme',
+        label: theme === 'verdant' ? 'Switch to light theme' : 'Switch to dark theme',
+        hint: 'action',
+        icon: theme === 'verdant' ? 'sun' : 'moon',
+        keywords: 'theme dark light mode palette',
+        run: () => setTheme(theme === 'verdant' ? 'oxide' : 'verdant'),
+      },
+      { id: 'logout', label: 'Sign out', hint: 'action', icon: 'logout', keywords: 'logout exit session', run: () => void signOut() },
+    );
+    return base;
+  }, [projects, theme]);
+
   if (!session) return <LoginScreen onLogin={setSession} />;
 
   async function signOut() {
@@ -242,6 +288,15 @@ function App() {
             <h1>{activeItem.heading}</h1>
           </div>
           <div className="workspace-header-actions">
+            <button
+              className="session-chip palette-chip"
+              onClick={() => setPaletteOpen(true)}
+              title="Command palette (Ctrl+K)"
+              aria-label="Open command palette"
+            >
+              <Icon name="command" size={14} />
+              <kbd>Ctrl K</kbd>
+            </button>
             <button
               className="session-chip theme-toggle"
               onClick={() => setTheme(theme === 'verdant' ? 'oxide' : 'verdant')}
@@ -297,6 +352,7 @@ function App() {
           )}
         </section>
       </section>
+      {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
       {updateToast && updateStatus?.has_update && (
         <div className="update-toast" role="status">
           <div>

@@ -12,6 +12,7 @@ import {
 } from '../api';
 import { formatCompactDate } from '../format';
 import { Column, DataTable } from '../DataTable';
+import { getProjectHint, setProjectHint } from '../projectHint';
 
 const sourceColumns = (providerName: (id?: string | null) => string, onRemove: (id: string) => void): Column<Source>[] => [
   {
@@ -69,7 +70,8 @@ export function SourcesManager({ session, projects }: { session: Session; projec
   const [pushForm, setPushForm] = useState({ sourceId: '', provider: 'github' });
   const [webhookSetup, setWebhookSetup] = useState<{ endpoint: string; secret: string; provider: string } | null>(null);
   const [message, setMessage] = useState('');
-  const project = projects.find((item) => item.id === projectId) ?? projects[0];
+  const hint = getProjectHint();
+  const project = projects.find((item) => item.id === projectId) ?? projects.find((item) => item.id === hint) ?? projects[0];
 
   useEffect(() => {
     listGitProviders(session.token).then(setProviders).catch(() => setProviders([]));
@@ -147,7 +149,7 @@ export function SourcesManager({ session, projects }: { session: Session; projec
         <span>{sources.length} configured</span>
       </div>
       <div className="source-toolbar">
-        <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
+        <select value={project.id} onChange={(event) => { setProjectId(event.target.value); setProjectHint(event.target.value); }}>
           {projects.map((item) => <option key={item.id} value={item.id}>{item.slug}</option>)}
         </select>
       </div>

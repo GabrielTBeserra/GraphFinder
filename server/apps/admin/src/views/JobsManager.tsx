@@ -15,6 +15,7 @@ import {
   Source,
   streamProjectEvents,
 } from '../api';
+import { getProjectHint, setProjectHint } from '../projectHint';
 
 function JobError({ job }: { job: IndexJob }) {
   if (!job.error) return null;
@@ -72,7 +73,8 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
   const [jobQuery, setJobQuery] = useState('');
   const [jobPage, setJobPage] = useState(0);
   const [liveMode, setLiveMode] = useState<'sse' | 'poll'>('poll');
-  const project = projects.find((item) => item.id === projectId) ?? projects[0];
+  const hint = getProjectHint();
+  const project = projects.find((item) => item.id === projectId) ?? projects.find((item) => item.id === hint) ?? projects[0];
 
   useEffect(() => {
     if (!project) return;
@@ -214,7 +216,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
         <span>{liveMode === 'sse' ? 'live · sse' : 'live · 2s poll'}</span>
       </div>
       <div className="job-toolbar">
-        <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
+        <select value={project.id} onChange={(event) => { setProjectId(event.target.value); setProjectHint(event.target.value); }}>
           {projects.map((item) => <option key={item.id} value={item.id}>{item.slug}</option>)}
         </select>
         <select value={sourceId} onChange={(event) => setSourceId(event.target.value)}>

@@ -7,6 +7,7 @@ import {
   Session,
 } from './api';
 import { GraphCanvas } from './GraphCanvas';
+import { getProjectHint, setProjectHint } from './projectHint';
 
 export function GraphViewer({ session, projects }: { session: Session; projects: Project[] }) {
   const [projectId, setProjectId] = useState('');
@@ -15,7 +16,8 @@ export function GraphViewer({ session, projects }: { session: Session; projects:
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const activeProject = projects.find((p) => p.id === projectId) ?? projects[0];
+  const hint = getProjectHint();
+  const activeProject = projects.find((p) => p.id === projectId) ?? projects.find((p) => p.id === hint) ?? projects[0];
 
   useEffect(() => {
     if (!activeProject) return;
@@ -93,7 +95,7 @@ export function GraphViewer({ session, projects }: { session: Session; projects:
               Export JSON
             </button>
           )}
-          <select value={activeProject?.id ?? ''} onChange={(event) => setProjectId(event.target.value)}>
+          <select value={activeProject?.id ?? ''} onChange={(event) => { setProjectId(event.target.value); setProjectHint(event.target.value); }}>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
