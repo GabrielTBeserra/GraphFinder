@@ -11,6 +11,55 @@ import {
   Source,
 } from '../api';
 import { formatCompactDate } from '../format';
+import { Column, DataTable } from '../DataTable';
+
+const sourceColumns = (providerName: (id?: string | null) => string, onRemove: (id: string) => void): Column<Source>[] => [
+  {
+    key: 'uri',
+    label: 'Repository',
+    sortValue: (source) => source.uri,
+    render: (source) => (
+      <div className="cell-stack">
+        <strong className="cell-break">{source.uri}</strong>
+        <span className="cell-dim">branch {source.branch ?? 'default'} · include {source.include_patterns.length} · exclude {source.exclude_patterns.length}</span>
+      </div>
+    ),
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    sortValue: (source) => source.indexing_status,
+    render: (source) => <code className={`job-status ${source.indexing_status}`}>{source.indexing_status}</code>,
+  },
+  {
+    key: 'commit',
+    label: 'Commit',
+    render: (source) => <span className="cell-mono">{source.last_indexed_commit ? source.last_indexed_commit.slice(0, 10) : 'not indexed'}</span>,
+  },
+  {
+    key: 'auth',
+    label: 'Auth',
+    sortValue: (source) => providerName(source.credential_ref),
+    render: (source) => providerName(source.credential_ref),
+  },
+  {
+    key: 'automation',
+    label: 'Automation',
+    render: (source) => source.auto_index_interval_seconds ? `every ${Math.round(source.auto_index_interval_seconds / 60)}m` : 'manual/push',
+  },
+  {
+    key: 'next',
+    label: 'Next run',
+    sortValue: (source) => source.next_index_at ? Date.parse(source.next_index_at) : 0,
+    render: (source) => <span className="cell-mono">{source.next_index_at ? formatCompactDate(source.next_index_at) : '—'}</span>,
+  },
+  {
+    key: 'actions',
+    label: '',
+    width: '80px',
+    render: (source) => <button className="danger-button" onClick={() => onRemove(source.id)}>Remove</button>,
+  },
+];
 
 export function SourcesManager({ session, projects }: { session: Session; projects: Project[] }) {
   const [projectId, setProjectId] = useState('');
@@ -105,17 +154,14 @@ export function SourcesManager({ session, projects }: { session: Session; projec
       <div className="source-manager-grid">
         <section>
           <h3 className="section-label">Configured sources</h3>
-          {sources.map((source) => (
-            <article className="source-row" key={source.id}>
-              <div>
-                <strong>{source.uri}</strong>
-                <span>branch {source.branch ?? 'default'} · {source.indexing_status} · commit {source.last_indexed_commit ? source.last_indexed_commit.slice(0, 10) : 'not indexed'} · include {source.include_patterns.length} · exclude {source.exclude_patterns.length}</span>
-                <span>auth {providerName(source.credential_ref)} · automation {source.auto_index_interval_seconds ? `every ${Math.round(source.auto_index_interval_seconds / 60)}m` : 'manual/push'} · next {source.next_index_at ? formatCompactDate(source.next_index_at) : '—'}</span>
-              </div>
-              <button className="danger-button" onClick={() => removeSource(source.id)}>Remove</button>
-            </article>
-          ))}
-          {sources.length === 0 && <p className="empty-state">No git sources configured for this project.</p>}
+          <DataTable
+            columns={sourceColumns(providerName, removeSource)}
+            rows={sources}
+            rowKey={(source) => source.id}
+            filterText={(source) => `${source.uri} ${source.branch ?? ''} ${source.indexing_status} ${providerName(source.credential_ref)}`}
+            pageSize={8}
+            emptyMessage="No git sources configured for this project."
+          />
         </section>
         <section>
           <form className="inline-form source-form" onSubmit={submitSource}>

@@ -67,6 +67,9 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
   const [rollbackConfirm, setRollbackConfirm] = useState('');
   const [rollbackReason, setRollbackReason] = useState('');
   const [message, setMessage] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [jobQuery, setJobQuery] = useState('');
+  const [jobPage, setJobPage] = useState(0);
   const project = projects.find((item) => item.id === projectId) ?? projects[0];
 
   useEffect(() => {
@@ -165,6 +168,18 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
 
   if (!project) return <p className="empty-state">Create a project before monitoring jobs.</p>;
 
+  const jobStatuses = ['all', 'queued', 'running', 'succeeded', 'failed', 'cancelled'];
+  const filteredJobs = jobs.filter((job) => {
+    if (statusFilter !== 'all' && job.status !== statusFilter) return false;
+    if (!jobQuery.trim()) return true;
+    const needle = jobQuery.trim().toLowerCase();
+    return `${job.id} ${job.status} ${job.current_stage ?? ''} ${job.error ?? ''}`.toLowerCase().includes(needle);
+  });
+  const jobsPageSize = 8;
+  const jobPageCount = Math.max(1, Math.ceil(filteredJobs.length / jobsPageSize));
+  const currentJobPage = Math.min(jobPage, jobPageCount - 1);
+  const visibleJobs = filteredJobs.slice(currentJobPage * jobsPageSize, (currentJobPage + 1) * jobsPageSize);
+
   return (
     <section>
       <div className="panel-heading">
@@ -179,6 +194,18 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
           {sources.map((source) => <option key={source.id} value={source.id}>{source.uri}</option>)}
         </select>
         <button onClick={() => trigger(sourceId || undefined)} disabled={!sourceId}>Trigger index</button>
+      </div>
+      <div className="job-filter">
+        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setJobPage(0); }} aria-label="Filter by status">
+          {jobStatuses.map((jobStatus) => <option key={jobStatus} value={jobStatus}>{jobStatus === 'all' ? 'all statuses' : jobStatus}</option>)}
+        </select>
+        <input
+          className="data-table-filter"
+          placeholder={`Filter ${jobs.length} jobs…`}
+          value={jobQuery}
+          onChange={(event) => { setJobQuery(event.target.value); setJobPage(0); }}
+          aria-label="Filter jobs"
+        />
       </div>
       <div className="generation-block">
         <div className="panel-heading compact-heading"><h3>Index generations</h3><span>{generations.length} recorded</span></div>
@@ -214,7 +241,7 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
         )}
       </div>
       <div className="job-list">
-        {jobs.map((job) => (
+        {visibleJobs.map((job) => (
           <article className="job-row" key={job.id}>
             <div className="job-main">
               <div className="job-title">
@@ -237,8 +264,15 @@ export function JobsManager({ session, projects, setProjects }: { session: Sessi
             </div>
           </article>
         ))}
-        {jobs.length === 0 && <p className="empty-state">No indexing jobs for this project.</p>}
+        {filteredJobs.length === 0 && <p className="empty-state">{jobs.length === 0 ? 'No indexing jobs for this project.' : 'No jobs match the current filters.'}</p>}
       </div>
+      {filteredJobs.length > jobsPageSize && (
+        <div className="data-table-pager">
+          <button disabled={currentJobPage === 0} onClick={() => setJobPage(currentJobPage - 1)}>← Prev</button>
+          <span>page {currentJobPage + 1} of {jobPageCount} · {filteredJobs.length} jobs</span>
+          <button disabled={currentJobPage >= jobPageCount - 1} onClick={() => setJobPage(currentJobPage + 1)}>Next →</button>
+        </div>
+      )}
       {message && <p className="operation-message">{message}</p>}
     </section>
   );

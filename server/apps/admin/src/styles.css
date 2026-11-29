@@ -804,3 +804,68 @@ nav button.active svg, nav button:hover svg { opacity: 1; }
   .nav-group-label { display: none; }
   .nav-group + .nav-group { margin-top: 0; }
 }
+
+/* ---- Data table ---- */
+.data-table-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.data-table-filter { max-width: 340px; }
+.data-table-count { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+.data-table-scroll { overflow-x: auto; border: 1px solid var(--line); }
+.data-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel-2);
+  text-align: left;
+  padding: 10px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.data-table-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0;
+}
+.data-table-sort i { font-style: normal; opacity: .55; }
+.data-table-sort.on, .data-table-sort:hover { color: var(--accent); }
+.data-table td { padding: 11px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+.data-table tbody tr:first-child td { border-top: 0; }
+.data-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.data-table td .job-meta { margin-top: 4px; }
+.data-table-empty { text-align: center; color: var(--muted); padding: 26px !important; }
+.data-table-pager {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  justify-content: flex-end;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+.data-table-pager button { border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 6px 10px; }
+.data-table-pager button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.data-table-pager button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ---- Jobs toolbar extension ---- */
+.job-filter { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+.job-filter select { min-width: 150px; }
+.job-filter .data-table-filter { flex: 1; max-width: none; }
+
+/* ---- Data table cells ---- */
+.cell-mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.cell-stack { display: grid; gap: 3px; min-width: 0; }
+.cell-dim { color: var(--muted); font-size: 12px; }
+.cell-break { overflow-wrap: anywhere; }
