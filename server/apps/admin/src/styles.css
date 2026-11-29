@@ -980,3 +980,15 @@ nav button.active svg, nav button:hover svg { opacity: 1; }
 .notification-body span { color: var(--muted); font-size: 12px; }
 .notification-body em { color: var(--muted); font-size: 10px; font-style: normal; font-family: 'JetBrains Mono', monospace; }
 .notification-empty { padding: 22px; color: var(--muted); font-size: 12px; margin: 0; }
+
+/* ---- Observability ---- */
+.observability { display: grid; gap: 18px; }
+.observability-probes { grid-template-columns: repeat(3, minmax(0, 1fr)); display: grid; }
+.observability-stats { margin-bottom: 0; }
+.sparkline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.sparkline-grid > div { display: grid; gap: 6px; }
+.sparkline { width: 100%; height: 56px; display: block; border: 1px solid var(--line); background: color-mix(in srgb, var(--line) 12%, transparent); }
+.sparkline-empty { height: 56px; display: grid; place-items: center; border: 1px dashed var(--line); color: var(--muted); font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+@media (max-width: 900px) {
+  .observability-probes, .sparkline-grid { grid-template-columns: 1fr; }
+}

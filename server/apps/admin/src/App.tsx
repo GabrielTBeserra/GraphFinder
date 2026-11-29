@@ -27,6 +27,7 @@ import { ProvidersManager } from './views/ProvidersManager';
 import { JobsManager } from './views/JobsManager';
 import { SearchLab } from './views/SearchLab';
 import { AuditViewer } from './views/AuditViewer';
+import { ObservabilityPanel } from './views/ObservabilityPanel';
 import { TokensManager } from './views/TokensManager';
 import { TeamManager } from './views/TeamManager';
 
@@ -99,7 +100,7 @@ function LoginScreen({ onLogin }: { onLogin: (session: Session) => void }) {
 }
 
 type ViewId =
-  | 'overview' | 'graph' | 'jobs' | 'audit'
+  | 'overview' | 'graph' | 'jobs' | 'metrics' | 'audit'
   | 'projects' | 'sources' | 'providers'
   | 'team' | 'tokens'
   | 'search' | 'updates';
@@ -113,6 +114,7 @@ const navGroups: { label: string; items: NavItem[] }[] = [
       { id: 'overview', label: 'Overview', icon: 'overview', heading: 'Indexing operations at a glance.' },
       { id: 'graph', label: 'Graph', icon: 'graph', heading: 'Knowledge graph workspace' },
       { id: 'jobs', label: 'Index jobs', icon: 'jobs', heading: 'Index jobs workspace' },
+      { id: 'metrics', label: 'Observability', icon: 'metrics', heading: 'Observability workspace' },
       { id: 'audit', label: 'Audit', icon: 'audit', heading: 'Audit workspace' },
     ],
   },
@@ -348,6 +350,8 @@ function App() {
             <TeamManager session={session} />
           ) : active === 'jobs' ? (
             <JobsManager session={session} projects={projects} setProjects={setProjects} />
+          ) : active === 'metrics' ? (
+            <ObservabilityPanel />
           ) : active === 'overview' ? (
             <OverviewDashboard session={session} projects={projects} status={status} />
           ) : active === 'projects' ? (

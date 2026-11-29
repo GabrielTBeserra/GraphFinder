@@ -458,3 +458,30 @@ export function getProjectGraph(token: string, projectId: string, limit?: number
   const suffix = limit ? `?limit=${limit}` : '';
   return request<ProjectGraph>(`/api/v1/projects/${projectId}/graph${suffix}`, {}, token);
 }
+
+export type ServerMetrics = Record<string, number>;
+
+/** Parses the Prometheus text exposition format from GET /metrics. */
+export async function getServerMetrics(): Promise<ServerMetrics> {
+  const response = await fetch(`${API_BASE}/metrics`);
+  if (!response.ok) throw new Error(`metrics failed with ${response.status}`);
+  const text = await response.text();
+  const metrics: ServerMetrics = {};
+  for (const line of text.split('\n')) {
+    if (!line || line.startsWith('#')) continue;
+    const match = line.match(/^([a-zA-Z_][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([\d.eE+-]+)/);
+    if (match) metrics[`${match[1]}${match[2] ? `{${match[2]}}` : ''}`] = Number.parseFloat(match[3]);
+  }
+  return metrics;
+}
+
+export type ProbeResult = 'ok' | 'fail' | 'unknown';
+
+export async function probe(path: '/health' | '/ready'): Promise<ProbeResult> {
+  try {
+    const response = await fetch(`${API_BASE}${path}`);
+    return response.ok ? 'ok' : 'fail';
+  } catch {
+    return 'fail';
+  }
+}
