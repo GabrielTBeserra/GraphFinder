@@ -168,6 +168,17 @@ export function configureSourceWebhook(token: string, sourceId: string, input: {
   return request<WebhookConfig>(`/api/v1/sources/${sourceId}/webhook`, { method: 'PUT', body: JSON.stringify(input) }, token);
 }
 
+export type WebhookTestResult = {
+  status: string;
+  enabled: boolean;
+  provider: string;
+  endpoint_path: string;
+};
+
+export function testSourceWebhook(token: string, sourceId: string) {
+  return request<WebhookTestResult>(`/api/v1/sources/${sourceId}/webhook/test`, { method: 'POST' }, token);
+}
+
 export type IndexGeneration = {
   project_id: string;
   generation: number;

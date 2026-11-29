@@ -992,3 +992,9 @@ nav button.active svg, nav button:hover svg { opacity: 1; }
 @media (max-width: 900px) {
   .observability-probes, .sparkline-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- Webhook test & deliveries ---- */
+.webhook-test { margin-top: 18px; }
+.webhook-test button { border: 1px solid var(--accent); background: transparent; color: var(--accent); padding: 9px 12px; font-weight: 700; }
+.webhook-test button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.webhook-test button:disabled { opacity: .45; cursor: not-allowed; }

@@ -108,6 +108,7 @@ pub fn router(
                 .put(upsert_source_webhook_config)
                 .delete(delete_source_webhook_config),
         )
+        .route("/api/v1/sources/{id}/webhook/test", post(test_source_webhook))
         .route("/api/v1/webhooks/{source_id}", post(receive_git_webhook))
         .route(
             "/api/v1/projects/{id}/generations",
@@ -1551,6 +1552,50 @@ async fn delete_source_webhook_config(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Debug, Serialize)]
+struct WebhookTestResponse {
+    status: &'static str,
+    enabled: bool,
+    provider: String,
+    endpoint_path: String,
+}
+
+/// Records a synthetic `test`/`test_disabled` delivery for a configured
+/// webhook so operators can verify wiring from the admin console without
+/// triggering a real index job.
+async fn test_source_webhook(
+    State(pool): State<PgPool>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<uuid::Uuid>,
+) -> Result<axum::Json<WebhookTestResponse>, (StatusCode, &'static str)> {
+    let principal = require_principal(&pool, &headers).await?;
+    let source =
+        authorize_source_or_error(&pool, &principal, id, gf_storage::SCOPE_PROJECT_WRITE).await?;
+    let webhook = gf_storage::get_source_webhook(&pool, id)
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "webhook lookup failed"))?
+        .ok_or((StatusCode::NOT_FOUND, "webhook not configured"))?;
+    let status = if webhook.enabled { "test" } else { "test_disabled" };
+    let _ = gf_storage::record_source_webhook_delivery(&pool, id, status).await;
+    record_webhook_audit(
+        &pool,
+        source.project_id,
+        source.id,
+        serde_json::json!({
+            "status": status,
+            "triggered_by": "admin-webhook-test",
+            "actor": principal.user_id,
+        }),
+    )
+    .await;
+    Ok(axum::Json(WebhookTestResponse {
+        status: "recorded",
+        enabled: webhook.enabled,
+        provider: webhook.provider,
+        endpoint_path: format!("/api/v1/webhooks/{}", webhook.source_id),
+    }))
+}
+
 type HmacSha256 = Hmac<Sha256>;
 
 fn decode_hex(value: &str) -> Option<Vec<u8>> {
@@ -1778,8 +1823,23 @@ async fn receive_git_webhook(
     let payload: serde_json::Value = serde_json::from_slice(&body)
         .map_err(|_| (StatusCode::BAD_REQUEST, "invalid webhook payload"))?;
 
+    let record_ignored = |status: &'static str, reason: &'static str| {
+        let pool = pool.clone();
+        let project_id = source.project_id;
+        async move {
+            let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, status).await;
+            record_webhook_audit(
+                &pool,
+                project_id,
+                source_id,
+                serde_json::json!({ "status": status, "reason": reason }),
+            )
+            .await;
+        }
+    };
+
     let Some(branch) = payload_branch(&payload) else {
-        let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "ignored").await;
+        record_ignored("ignored", "not_a_branch_push").await;
         return Ok(axum::Json(WebhookDeliveryResponse {
             status: "ignored",
             job_id: None,
@@ -1788,7 +1848,7 @@ async fn receive_git_webhook(
     };
     if let Some(configured_branch) = source.branch.as_deref() {
         if configured_branch != branch {
-            let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "ignored").await;
+            record_ignored("ignored", "branch_mismatch").await;
             return Ok(axum::Json(WebhookDeliveryResponse {
                 status: "ignored",
                 job_id: None,
@@ -1797,7 +1857,7 @@ async fn receive_git_webhook(
         }
     }
     if is_zero_revision(Some(&payload_revision(&payload, "after", "newObjectId"))) {
-        let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "ignored").await;
+        record_ignored("ignored", "branch_deleted").await;
         return Ok(axum::Json(WebhookDeliveryResponse {
             status: "ignored",
             job_id: None,
@@ -1805,7 +1865,7 @@ async fn receive_git_webhook(
         }));
     }
     if !repository_matches(&source.uri, &payload) {
-        let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "rejected").await;
+        record_ignored("rejected", "repository_mismatch").await;
         return Err((
             StatusCode::BAD_REQUEST,
             "webhook repository does not match source",

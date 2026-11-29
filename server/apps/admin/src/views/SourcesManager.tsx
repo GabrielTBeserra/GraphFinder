@@ -1,14 +1,17 @@
 import { FormEvent, useEffect, useState } from 'react';
 import {
+  AuditEvent,
   configureSourceWebhook,
   createSource,
   deleteSource,
   GitProvider,
+  listAuditEvents,
   listGitProviders,
   listSources,
   Project,
   Session,
   Source,
+  testSourceWebhook,
 } from '../api';
 import { formatCompactDate } from '../format';
 import { Column, DataTable } from '../DataTable';
@@ -69,6 +72,9 @@ export function SourcesManager({ session, projects }: { session: Session; projec
   const [sourceForm, setSourceForm] = useState({ uri: '', branch: 'main', include: '', exclude: '', providerId: '', automation: 'manual', webhookProvider: 'github' });
   const [pushForm, setPushForm] = useState({ sourceId: '', provider: 'github' });
   const [webhookSetup, setWebhookSetup] = useState<{ endpoint: string; secret: string; provider: string } | null>(null);
+  const [deliveries, setDeliveries] = useState<AuditEvent[]>([]);
+  const [testSourceId, setTestSourceId] = useState('');
+  const [testing, setTesting] = useState(false);
   const [message, setMessage] = useState('');
   const hint = getProjectHint();
   const project = projects.find((item) => item.id === projectId) ?? projects.find((item) => item.id === hint) ?? projects[0];
@@ -85,6 +91,17 @@ export function SourcesManager({ session, projects }: { session: Session; projec
     setProjectId(project.id);
     listSources(session.token, project.id).then(setSources).catch(() => setSources([]));
   }, [session.token, project?.id]);
+
+  useEffect(() => {
+    const ids = new Set(sources.map((source) => source.id));
+    if (ids.size === 0) {
+      setDeliveries([]);
+      return;
+    }
+    listAuditEvents(session.token)
+      .then((events) => setDeliveries(events.filter((event) => event.action === 'webhook' && event.resource_id && ids.has(event.resource_id))))
+      .catch(() => setDeliveries([]));
+  }, [session.token, sources]);
 
   function randomSecret() {
     return Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -129,6 +146,20 @@ export function SourcesManager({ session, projects }: { session: Session; projec
       setMessage('push webhook enabled — copy the secret below now');
     } catch {
       setMessage('webhook configuration failed');
+    }
+  }
+
+  async function runWebhookTest() {
+    if (!testSourceId) return;
+    setTesting(true);
+    try {
+      const result = await testSourceWebhook(session.token, testSourceId);
+      setMessage(`webhook test recorded — provider ${result.provider}${result.enabled ? '' : ' (webhook is disabled)'}`);
+      setSources(await listSources(session.token, project!.id).catch(() => sources));
+    } catch {
+      setMessage('webhook test failed — configure the webhook first');
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -214,6 +245,38 @@ export function SourcesManager({ session, projects }: { session: Session; projec
               <pre>{`URL: ${webhookSetup.endpoint}\nSecret/password: ${webhookSetup.secret}\nProvider: ${webhookSetup.provider}${webhookSetup.provider === 'azure_devops' ? '\nAzure basic auth username: graphfinder' : ''}`}</pre>
             </div>
           )}
+          <div className="inline-form source-form webhook-test">
+            <h3>Test webhook delivery</h3>
+            <div className="inline-form horizontal">
+              <select value={testSourceId} onChange={(e) => setTestSourceId(e.target.value)} required>
+                <option value="">select source</option>
+                {sources.map((source) => <option key={source.id} value={source.id}>{source.uri}</option>)}
+              </select>
+              <button type="button" onClick={runWebhookTest} disabled={testing || !testSourceId}>{testing ? 'Testing…' : 'Send test ping'}</button>
+            </div>
+          </div>
+          <div className="source-block">
+            <h3>Webhook deliveries</h3>
+            <div className="token-list">
+              {deliveries.slice(0, 10).map((event) => {
+                const summary = event.summary as { status?: string; job_id?: string | null; reason?: string };
+                const source = sources.find((item) => item.id === event.resource_id);
+                return (
+                  <article className="token-row" key={event.id}>
+                    <div>
+                      <strong>{summary.status ?? 'delivery'}{summary.reason ? ` · ${summary.reason}` : ''}</strong>
+                      <div className="job-meta">
+                        <span>{new Date(event.created_at).toLocaleString()}</span>
+                        {source && <span>{source.uri.split('/').slice(-2).join('/')}</span>}
+                        {summary.job_id && <span>job {summary.job_id.slice(0, 8)}</span>}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+              {deliveries.length === 0 && <p className="empty-state">No webhook deliveries recorded for this project yet.</p>}
+            </div>
+          </div>
           {message && <p className="operation-message">{message}</p>}
         </section>
       </div>
