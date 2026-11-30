@@ -1,0 +1,26 @@
+{
+  "description": "Incrementally re-indexes notes and code (SHA-256 diff) and rebuilds the import graph. 'path' indexes a new folder.",
+  "name": "sync_vault",
+  "parameters": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "path": {
+        "default": null,
+        "description": "Local dir to index (optional)",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "project": {
+        "default": null,
+        "description": "Project ID (optional)",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  }
+}

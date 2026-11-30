@@ -18,10 +18,41 @@ type Props = {
   onSelectNode?: (node: ProjectGraphNode | null) => void;
 };
 
+// Canvas paints read theme tokens so the graph follows light/dark themes.
+type CanvasTheme = { accent: string; ink: string; muted: string };
+
+const canvasTheme: CanvasTheme = { accent: '#8fffbd', ink: '#e8f0ee', muted: '#81918e' };
+
+function refreshCanvasTheme() {
+  const styles = getComputedStyle(document.documentElement);
+  canvasTheme.accent = styles.getPropertyValue('--accent').trim() || canvasTheme.accent;
+  canvasTheme.ink = styles.getPropertyValue('--ink').trim() || canvasTheme.ink;
+  canvasTheme.muted = styles.getPropertyValue('--muted').trim() || canvasTheme.muted;
+}
+
+if (typeof window !== 'undefined') {
+  refreshCanvasTheme();
+  new MutationObserver(refreshCanvasTheme).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+}
+
+function alpha(color: string, value: number): string {
+  const hex = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(hex)) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${value})`;
+  }
+  return color;
+}
+
 // Community colors: golden-angle hue rotation keeps adjacent community ids
-// maximally distinct; community 0 (the largest) always gets the brand green.
+// maximally distinct; community 0 (the largest) always gets the brand accent.
 function communityColor(community: number): string {
-  if (community === 0) return '#8fffbd';
+  if (community === 0) return canvasTheme.accent;
   const hue = (community * 137.508) % 360;
   return `hsl(${hue.toFixed(0)}, 72%, 68%)`;
 }
@@ -228,7 +259,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelectNode }: Props) {
         const [bx, by] = toScreen(b.x, b.y);
         const highlight =
           st.hoverIdx !== null && (ai === st.hoverIdx || bi === st.hoverIdx);
-        ctx.strokeStyle = highlight ? 'rgba(143,255,189,.4)' : 'rgba(129,145,142,.14)';
+        ctx.strokeStyle = highlight ? alpha(canvasTheme.accent, .4) : alpha(canvasTheme.muted, .14);
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx, by);
@@ -254,7 +285,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelectNode }: Props) {
         const r = s.radius * Math.max(0.55, Math.min(1.6, st.zoom));
 
         if (isHover || isSelected) {
-          ctx.fillStyle = 'rgba(143,255,189,.12)';
+          ctx.fillStyle = alpha(canvasTheme.accent, .12);
           ctx.beginPath();
           ctx.arc(sx, sy, r + 7, 0, Math.PI * 2);
           ctx.fill();
@@ -265,14 +296,14 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelectNode }: Props) {
         ctx.fill();
         if (s.node.is_god_node) {
           // architectural hubs get a halo ring — visible even at low zoom
-          ctx.strokeStyle = 'rgba(232,240,238,.75)';
+          ctx.strokeStyle = alpha(canvasTheme.ink, .75);
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(sx, sy, r + 3, 0, Math.PI * 2);
           ctx.stroke();
         }
         if (isSelected) {
-          ctx.strokeStyle = '#e8f0ee';
+          ctx.strokeStyle = canvasTheme.ink;
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -280,7 +311,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelectNode }: Props) {
         if (isHover || isSelected || labelCandidates.has(i)) {
           const label = shortLabel(s.node);
           ctx.font = '10px "JetBrains Mono", monospace';
-          ctx.fillStyle = isHover || isSelected ? '#e8f0ee' : 'rgba(232,240,238,.55)';
+          ctx.fillStyle = isHover || isSelected ? canvasTheme.ink : 'rgba(232,240,238,.55)';
           ctx.fillText(label, sx + r + 4, sy + 3);
         }
       }
@@ -415,7 +446,7 @@ export function GraphCanvas({ nodes, edges, selectedId, onSelectNode }: Props) {
         </div>
       )}
       <div className="graph-legend">
-        <span><i style={{ background: '#8fffbd' }} /> colors = communities</span>
+        <span><i style={{ background: 'var(--accent)' }} /> colors = communities</span>
         <span>{nodes.length} nodes · drag to rearrange</span>
       </div>
     </div>

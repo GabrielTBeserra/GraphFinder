@@ -1,0 +1,18 @@
+{
+  "description": "Returns counts: notes, code files, chunks, links, tags, tokens.",
+  "name": "get_vault_stats",
+  "parameters": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "project": {
+        "default": null,
+        "description": "Project ID (optional)",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "type": "object"
+  }
+}

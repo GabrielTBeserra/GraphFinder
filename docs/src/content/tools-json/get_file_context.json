@@ -1,0 +1,25 @@
+{
+  "description": "Structural map of one file: imports, dependents, external pkgs, symbols. Use before reading code; then read_code_chunk.",
+  "name": "get_file_context",
+  "parameters": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "file_path": {
+        "description": "File path or name",
+        "type": "string"
+      },
+      "project": {
+        "default": null,
+        "description": "Project ID (optional)",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "file_path"
+    ],
+    "type": "object"
+  }
+}

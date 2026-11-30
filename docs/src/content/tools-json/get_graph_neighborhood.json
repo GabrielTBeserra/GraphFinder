@@ -1,0 +1,33 @@
+{
+  "description": "Lists 1-2 hop wikilink neighbors of a note. For the global map use get_community_report.",
+  "name": "get_graph_neighborhood",
+  "parameters": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "depth": {
+        "description": "Hops: 1 or 2 (default: 1)",
+        "format": "uint",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "project": {
+        "description": "Project ID (optional)",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "target": {
+        "description": "Note title or ID",
+        "type": "string"
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "type": "object"
+  }
+}

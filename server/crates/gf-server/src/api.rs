@@ -1,12 +1,14 @@
+use std::convert::Infallible;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use axum::extract::Request;
 use axum::extract::State;
 use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
+use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::IntoResponse;
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -17,6 +19,7 @@ use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use sqlx::PgPool;
+use tokio_stream::wrappers::ReceiverStream;
 use tower_http::trace::TraceLayer;
 
 static HTTP_REQUESTS_TOTAL: AtomicU64 = AtomicU64::new(0);
@@ -105,6 +108,7 @@ pub fn router(
                 .put(upsert_source_webhook_config)
                 .delete(delete_source_webhook_config),
         )
+        .route("/api/v1/sources/{id}/webhook/test", post(test_source_webhook))
         .route("/api/v1/webhooks/{source_id}", post(receive_git_webhook))
         .route(
             "/api/v1/projects/{id}/generations",
@@ -120,6 +124,7 @@ pub fn router(
         )
         .route("/api/v1/index-jobs/{id}", get(get_index_job))
         .route("/api/v1/index-jobs/{id}/cancel", post(cancel_index_job))
+        .route("/api/v1/projects/{id}/events", get(project_events))
         .route(
             "/api/v1/projects/{id}/vault/documents",
             post(upsert_vault_document),
@@ -1547,6 +1552,50 @@ async fn delete_source_webhook_config(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Debug, Serialize)]
+struct WebhookTestResponse {
+    status: &'static str,
+    enabled: bool,
+    provider: String,
+    endpoint_path: String,
+}
+
+/// Records a synthetic `test`/`test_disabled` delivery for a configured
+/// webhook so operators can verify wiring from the admin console without
+/// triggering a real index job.
+async fn test_source_webhook(
+    State(pool): State<PgPool>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<uuid::Uuid>,
+) -> Result<axum::Json<WebhookTestResponse>, (StatusCode, &'static str)> {
+    let principal = require_principal(&pool, &headers).await?;
+    let source =
+        authorize_source_or_error(&pool, &principal, id, gf_storage::SCOPE_PROJECT_WRITE).await?;
+    let webhook = gf_storage::get_source_webhook(&pool, id)
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "webhook lookup failed"))?
+        .ok_or((StatusCode::NOT_FOUND, "webhook not configured"))?;
+    let status = if webhook.enabled { "test" } else { "test_disabled" };
+    let _ = gf_storage::record_source_webhook_delivery(&pool, id, status).await;
+    record_webhook_audit(
+        &pool,
+        source.project_id,
+        source.id,
+        serde_json::json!({
+            "status": status,
+            "triggered_by": "admin-webhook-test",
+            "actor": principal.user_id,
+        }),
+    )
+    .await;
+    Ok(axum::Json(WebhookTestResponse {
+        status: "recorded",
+        enabled: webhook.enabled,
+        provider: webhook.provider,
+        endpoint_path: format!("/api/v1/webhooks/{}", webhook.source_id),
+    }))
+}
+
 type HmacSha256 = Hmac<Sha256>;
 
 fn decode_hex(value: &str) -> Option<Vec<u8>> {
@@ -1774,8 +1823,23 @@ async fn receive_git_webhook(
     let payload: serde_json::Value = serde_json::from_slice(&body)
         .map_err(|_| (StatusCode::BAD_REQUEST, "invalid webhook payload"))?;
 
+    let record_ignored = |status: &'static str, reason: &'static str| {
+        let pool = pool.clone();
+        let project_id = source.project_id;
+        async move {
+            let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, status).await;
+            record_webhook_audit(
+                &pool,
+                project_id,
+                source_id,
+                serde_json::json!({ "status": status, "reason": reason }),
+            )
+            .await;
+        }
+    };
+
     let Some(branch) = payload_branch(&payload) else {
-        let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "ignored").await;
+        record_ignored("ignored", "not_a_branch_push").await;
         return Ok(axum::Json(WebhookDeliveryResponse {
             status: "ignored",
             job_id: None,
@@ -1784,7 +1848,7 @@ async fn receive_git_webhook(
     };
     if let Some(configured_branch) = source.branch.as_deref() {
         if configured_branch != branch {
-            let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "ignored").await;
+            record_ignored("ignored", "branch_mismatch").await;
             return Ok(axum::Json(WebhookDeliveryResponse {
                 status: "ignored",
                 job_id: None,
@@ -1793,7 +1857,7 @@ async fn receive_git_webhook(
         }
     }
     if is_zero_revision(Some(&payload_revision(&payload, "after", "newObjectId"))) {
-        let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "ignored").await;
+        record_ignored("ignored", "branch_deleted").await;
         return Ok(axum::Json(WebhookDeliveryResponse {
             status: "ignored",
             job_id: None,
@@ -1801,7 +1865,7 @@ async fn receive_git_webhook(
         }));
     }
     if !repository_matches(&source.uri, &payload) {
-        let _ = gf_storage::record_source_webhook_delivery(&pool, source_id, "rejected").await;
+        record_ignored("rejected", "repository_mismatch").await;
         return Err((
             StatusCode::BAD_REQUEST,
             "webhook repository does not match source",
@@ -2279,6 +2343,75 @@ async fn cancel_index_job(
     } else {
         Err((StatusCode::CONFLICT, "job is not cancellable"))
     }
+}
+
+/// Server-sent events stream for a project: emits a `snapshot` event
+/// (`{"jobs":[...],"generations":[...]}`) whenever jobs or generations change,
+/// so the admin console updates in real time without client polling.
+async fn project_events(
+    State(pool): State<PgPool>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(project_id): axum::extract::Path<uuid::Uuid>,
+) -> Result<impl IntoResponse, (StatusCode, &'static str)> {
+    let principal = require_principal(&pool, &headers).await?;
+    authorize_project_or_error(&pool, &principal, project_id, gf_storage::SCOPE_SEARCH_READ)
+        .await?;
+
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(8);
+    tokio::spawn(async move {
+        let mut last_payload = String::new();
+        let mut failures = 0u32;
+        loop {
+            let snapshot = async {
+                let project = gf_storage::get_project(&pool, project_id)
+                    .await?
+                    .ok_or_else(|| gf_storage::StorageError::Conflict("project not found".into()))?;
+                let jobs = gf_storage::list_index_jobs(&pool, project_id).await?;
+                let generations = gf_storage::list_index_generations(&pool, project_id).await?;
+                Ok::<_, gf_storage::StorageError>((project.active_generation, jobs, generations))
+            }
+            .await;
+            match snapshot {
+                Ok((active_generation, jobs, generations)) => {
+                    failures = 0;
+                    let payload = serde_json::json!({
+                        "jobs": jobs.into_iter().map(IndexJobResponse::from).collect::<Vec<_>>(),
+                        "generations": generations
+                            .into_iter()
+                            .map(|generation| generation_response(generation, active_generation))
+                            .collect::<Vec<_>>(),
+                    })
+                    .to_string();
+                    if payload != last_payload {
+                        last_payload = payload.clone();
+                        if tx
+                            .send(Ok(Event::default().event("snapshot").data(payload)))
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                }
+                Err(_) => {
+                    failures += 1;
+                    if failures >= 5 {
+                        let _ = tx
+                            .send(Ok(Event::default().event("error").data("event stream database failures")))
+                            .await;
+                        break;
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(800)).await;
+        }
+    });
+
+    Ok(Sse::new(ReceiverStream::new(rx)).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("keep-alive"),
+    ))
 }
 
 async fn mcp(

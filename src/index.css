@@ -276,6 +276,92 @@ html.light,
   font-style: normal;
 }
 
+/* Release notes — high-contrast changelog body inside ReleaseModal */
+.release-notes {
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: var(--gf-ink);
+}
+
+.release-notes p {
+  margin: 0 0 0.6rem;
+  color: var(--gf-ink);
+}
+
+.release-notes h1,
+.release-notes h2,
+.release-notes h3,
+.release-notes h4 {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--gf-accent);
+  margin: 0.9rem 0 0.35rem;
+  letter-spacing: -0.01em;
+}
+
+.release-notes h1 { font-size: 0.95rem; }
+.release-notes h2 { font-size: 0.85rem; }
+.release-notes h3,
+.release-notes h4 { font-size: 0.8rem; }
+
+.release-notes h1:first-child,
+.release-notes h2:first-child,
+.release-notes h3:first-child {
+  margin-top: 0;
+}
+
+.release-notes strong {
+  color: var(--gf-ink);
+  font-weight: 600;
+}
+
+.release-notes ul,
+.release-notes ol {
+  margin: 0 0 0.6rem;
+  padding-left: 1.2rem;
+  color: var(--gf-ink);
+}
+
+.release-notes li {
+  margin-bottom: 0.3rem;
+}
+
+.release-notes li::marker {
+  color: var(--gf-accent);
+}
+
+.release-notes a {
+  color: var(--gf-accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.release-notes code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  background-color: var(--gf-raise);
+  color: var(--gf-ink);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  border: 1px solid var(--gf-line);
+}
+
+.release-notes pre {
+  background-color: var(--gf-canvas);
+  border: 1px solid var(--gf-line);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.release-notes pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--gf-ink);
+}
+
 /* Wikilink chip */
 .wikilink-btn {
   display: inline-flex;

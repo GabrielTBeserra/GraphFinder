@@ -168,6 +168,17 @@ export function configureSourceWebhook(token: string, sourceId: string, input: {
   return request<WebhookConfig>(`/api/v1/sources/${sourceId}/webhook`, { method: 'PUT', body: JSON.stringify(input) }, token);
 }
 
+export type WebhookTestResult = {
+  status: string;
+  enabled: boolean;
+  provider: string;
+  endpoint_path: string;
+};
+
+export function testSourceWebhook(token: string, sourceId: string) {
+  return request<WebhookTestResult>(`/api/v1/sources/${sourceId}/webhook/test`, { method: 'POST' }, token);
+}
+
 export type IndexGeneration = {
   project_id: string;
   generation: number;
@@ -246,6 +257,51 @@ export function createIndexJob(token: string, projectId: string, sourceId?: stri
 
 export function cancelIndexJob(token: string, jobId: string) {
   return request<void>(`/api/v1/index-jobs/${jobId}/cancel`, { method: 'POST' }, token);
+}
+
+export type ProjectEventsSnapshot = {
+  jobs: IndexJob[];
+  generations: IndexGeneration[];
+};
+
+/**
+ * Reads the SSE stream for a project via fetch (EventSource cannot send the
+ * Authorization header). Calls onSnapshot for every `snapshot` event; resolves
+ * when the stream closes or rejects on transport errors.
+ */
+export async function streamProjectEvents(
+  token: string,
+  projectId: string,
+  onSnapshot: (snapshot: ProjectEventsSnapshot) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/v1/projects/${projectId}/events`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal,
+  });
+  if (!response.ok || !response.body) throw new Error(`event stream failed with ${response.status}`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary: number;
+    while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+      const frame = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      let event = '';
+      const data: string[] = [];
+      for (const line of frame.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+      }
+      if (event === 'snapshot' && data.length > 0) {
+        onSnapshot(JSON.parse(data.join('\n')) as ProjectEventsSnapshot);
+      }
+    }
+  }
 }
 
 export type ApiToken = {
@@ -412,4 +468,31 @@ export type ProjectGraph = {
 export function getProjectGraph(token: string, projectId: string, limit?: number) {
   const suffix = limit ? `?limit=${limit}` : '';
   return request<ProjectGraph>(`/api/v1/projects/${projectId}/graph${suffix}`, {}, token);
+}
+
+export type ServerMetrics = Record<string, number>;
+
+/** Parses the Prometheus text exposition format from GET /metrics. */
+export async function getServerMetrics(): Promise<ServerMetrics> {
+  const response = await fetch(`${API_BASE}/metrics`);
+  if (!response.ok) throw new Error(`metrics failed with ${response.status}`);
+  const text = await response.text();
+  const metrics: ServerMetrics = {};
+  for (const line of text.split('\n')) {
+    if (!line || line.startsWith('#')) continue;
+    const match = line.match(/^([a-zA-Z_][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([\d.eE+-]+)/);
+    if (match) metrics[`${match[1]}${match[2] ? `{${match[2]}}` : ''}`] = Number.parseFloat(match[3]);
+  }
+  return metrics;
+}
+
+export type ProbeResult = 'ok' | 'fail' | 'unknown';
+
+export async function probe(path: '/health' | '/ready'): Promise<ProbeResult> {
+  try {
+    const response = await fetch(`${API_BASE}${path}`);
+    return response.ok ? 'ok' : 'fail';
+  } catch {
+    return 'fail';
+  }
 }
