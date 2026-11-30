@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-11-30
+
+### Added
+* **Admin panel UX overhaul**: design token system with light/dark themes, hash-based routing, grouped icon navigation and an access-level split for panel sections.
+* **Command palette**: Ctrl+K quick actions with a shared project hint across admin views.
+* **Notification center**: job transition alerts surfaced in the admin panel.
+* **SSE project events**: a server-sent events stream replaces 1s job polling for live indexing status.
+* **Data grids**: sortable, filterable and paginated tables across admin list views.
+* **Observability view**: admin dashboard backed by `/metrics` and health probes.
+* **Webhook tooling**: test pings and a delivery log for inbound Git provider webhooks.
+* **Generation diff and audit export**: compare immutable index generations and export audit data from the admin panel.
+* **Documentation site rebuild**: React + Vite docs site with an animated landing page, complete Client and Server mode tutorials in English and Portuguese, and an MCP tools reference.
+
+### Fixed
+* **Release notes readability**: the desktop release modal no longer relies on missing Tailwind typography classes, so notes render with proper hierarchy and contrast; a cyclic `--ink-2` token in the admin theme is corrected.
+
 ## [0.24.0] - 2026-11-27
 
 ### Added
