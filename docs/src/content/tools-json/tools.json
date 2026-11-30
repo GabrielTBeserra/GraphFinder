@@ -1,0 +1,882 @@
+{
+  "schema_version": "1.0",
+  "server": {
+    "description": "GraphFinder Neural Knowledge Graph & Universal Code Intelligence MCP Server",
+    "name": "graphfinder",
+    "version": "0.21.0"
+  },
+  "tools": [
+    {
+      "description": "Creates an isolated project (markdown vault + vector index) at a path.",
+      "name": "create_project",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "name": {
+            "description": "Project name (e.g. 'Backend')",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute folder path (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Deletes a note file and purges its vectors. Destructive.",
+      "name": "delete_note",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "description": "Note title or ID to delete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "360-degree context card: centrality, community, in/out edges, siblings. For the global map use get_community_report.",
+      "name": "explain_node",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "description": "Node (file, symbol, note)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Exports graph.json, GRAPH_REPORT.md and standalone graph.html to disk.",
+      "name": "export_graph",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "out_dir": {
+            "default": null,
+            "description": "Output dir (default: './graphfinder-out')",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "Finds files by glob/name/language with import-degree stats. Use for paths; search_code for content.",
+      "name": "find_files",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "fields": {
+            "default": null,
+            "description": "'ids': paths only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "default": null,
+            "description": "Language filter (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": null,
+            "description": "Max files (default: 20)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "default": null,
+            "description": "Pagination offset (default: 0)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pattern": {
+            "default": null,
+            "description": "Glob/name match (e.g. '*.tsx', optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "BFS shortest path between two nodes across imports and wikilinks.",
+      "name": "find_path",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "Origin node (file, symbol, note)",
+            "type": "string"
+          },
+          "target": {
+            "description": "Destination node",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Forward/reverse dependency report for a file: imports, importers, external pkgs, calls. Use for blast-radius analysis.",
+      "name": "get_code_dependencies",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "direction": {
+            "default": null,
+            "description": "'imports' | 'imported_by' | 'both' (default)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file_path": {
+            "description": "File path",
+            "type": "string"
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Topological audit: communities, God Nodes, cross-coupling surprises. Start here for architecture questions.",
+      "name": "get_community_report",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "format": {
+            "default": null,
+            "description": "'markdown' (default) or 'json'",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "Returns a note's summary, section map with token estimates, tags and graph links. Use to pick a section, then read_section.",
+      "name": "get_compressed_context",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "description": "Note title or ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Structural map of one file: imports, dependents, external pkgs, symbols. Use before reading code; then read_code_chunk.",
+      "name": "get_file_context",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "file_path": {
+            "description": "File path or name",
+            "type": "string"
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lists 1-2 hop wikilink neighbors of a note. For the global map use get_community_report.",
+      "name": "get_graph_neighborhood",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "depth": {
+            "description": "Hops: 1 or 2 (default: 1)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "description": "Note title or ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Returns counts: notes, code files, chunks, links, tags, tokens.",
+      "name": "get_vault_stats",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "Creates a bidirectional wikilink between two notes.",
+      "name": "link_notes",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "from_note": {
+            "description": "Source note title or ID",
+            "type": "string"
+          },
+          "project": {
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_note": {
+            "description": "Destination note title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_note",
+          "to_note"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lists vault projects with note/code counts and the active flag. Use to discover project IDs for the 'project' param.",
+      "name": "list_projects",
+      "parameters": {
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "description": "Lists vault notes with 1-line summaries and token estimates. Use to browse; search_semantic to query.",
+      "name": "list_recent_notes",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "limit": {
+            "description": "Max notes (default: 10)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "default": null,
+            "description": "Pagination offset (default: 0)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "Reads one symbol or line range from a file. Use after search_code/get_file_context locate the target.",
+      "name": "read_code_chunk",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "file_path": {
+            "description": "File path or name",
+            "type": "string"
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "symbol_or_lines": {
+            "default": null,
+            "description": "Symbol name or line range (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "file_path"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Reads one ##/### section of a note. Use after get_compressed_context maps the headings.",
+      "name": "read_section",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "section": {
+            "description": "H2/H3 heading or deep-link fragment",
+            "type": "string"
+          },
+          "target": {
+            "description": "Note title or ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "section"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Renames a note and rewrites all incoming [[wikilinks]] vault-wide.",
+      "name": "rename_note",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "new_title": {
+            "description": "New title",
+            "type": "string"
+          },
+          "old_title": {
+            "description": "Current title or ID",
+            "type": "string"
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "old_title",
+          "new_title"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Hybrid BM25+vector code search; returns ranked [[file#symbol]] excerpts. Use to locate code; read full symbols with read_code_chunk. fields='ids' for cheap 2-stage lookup.",
+      "name": "search_code",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "fields": {
+            "default": null,
+            "description": "'ids': [[file#symbol]] + scores only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "default": null,
+            "description": "Language filter (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": null,
+            "description": "Max chunks (default: 5)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_chars": {
+            "default": null,
+            "description": "Response budget in chars (default: 8000)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "default": null,
+            "description": "Pagination offset (default: 0)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queries": {
+            "default": null,
+            "description": "Batch: multiple queries in one call",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "Code search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Atomic vector search over vault notes; returns ranked [[Note#Section]] excerpts. Use to answer questions; get_compressed_context for structure. fields='ids' for cheap 2-stage lookup.",
+      "name": "search_semantic",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "fields": {
+            "default": null,
+            "description": "'ids': links + scores only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "format": {
+            "description": "'dense_chunks' (default) or 'summaries'",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "Max chunks (default: 5)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_chars": {
+            "default": null,
+            "description": "Response budget in chars (default: 8000)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "offset": {
+            "default": null,
+            "description": "Pagination offset (default: 0)",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "queries": {
+            "default": null,
+            "description": "Batch: multiple queries in one call",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Saves or updates a vault note (chunking, tags, vectors). For edits to an existing section prefer update_section.",
+      "name": "store_context",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "content": {
+            "description": "Markdown body",
+            "type": "string"
+          },
+          "links": {
+            "description": "Wikilink targets (optional)",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "description": "Context tags (optional)",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "Note title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "content"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Scores draft text and suggests wikilinks to existing notes. Run before store_context.",
+      "name": "suggest_links",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "current_note": {
+            "description": "Note to exclude (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "Draft text to link",
+            "type": "string"
+          },
+          "threshold": {
+            "description": "Min similarity 0-1 (default: 0.65)",
+            "format": "float",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Switches the active default vault. Most tools also accept project='<id>' per call.",
+      "name": "switch_project",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project_id": {
+            "description": "Project ID or slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Incrementally re-indexes notes and code (SHA-256 diff) and rebuilds the import graph. 'path' indexes a new folder.",
+      "name": "sync_vault",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "default": null,
+            "description": "Local dir to index (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    {
+      "description": "Replaces the body of one ##/### section (heading preserved) and re-indexes. Prefer over store_context for edits.",
+      "name": "update_section",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "content": {
+            "description": "New section body (heading preserved)",
+            "type": "string"
+          },
+          "heading": {
+            "description": "Section heading to replace (## / ###)",
+            "type": "string"
+          },
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "description": "Note title or ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "heading",
+          "content"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Audits notes against the vault schema: missing H1/summary, section size, broken wikilinks, orphans, tags. 'target' checks one note.",
+      "name": "validate_vault",
+      "parameters": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "default": null,
+            "description": "Project ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "default": null,
+            "description": "Single note title/ID (optional)",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "tools_count": 26
+}

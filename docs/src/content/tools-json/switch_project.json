@@ -1,0 +1,17 @@
+{
+  "description": "Switches the active default vault. Most tools also accept project='<id>' per call.",
+  "name": "switch_project",
+  "parameters": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "project_id": {
+        "description": "Project ID or slug",
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_id"
+    ],
+    "type": "object"
+  }
+}

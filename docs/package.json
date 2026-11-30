@@ -1,7 +1,7 @@
 {
   "name": "graphfinder-docs",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/generate-release-data.mjs && vite",
@@ -9,18 +9,23 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@radix-ui/react-tabs": "^1.1.13",
-    "clsx": "^2.1.1",
-    "html-react-parser": "^5.2.10",
+    "@gsap/react": "^2.1.2",
+    "gsap": "^3.13.0",
     "lucide-react": "^0.575.0",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "motion": "^12.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.9.5"
   },
   "devDependencies": {
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
-    "@vitejs/plugin-react": "^6.1.1",
-    "typescript": "~6.0.2",
-    "vite": "^8.3.0"
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/node": "^24.9.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "puppeteer-core": "^25.19.0",
+    "tailwindcss": "^4.1.14",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0"
   }
 }
