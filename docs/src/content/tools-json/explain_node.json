@@ -1,0 +1,25 @@
+{
+  "description": "360-degree context card: centrality, community, in/out edges, siblings. For the global map use get_community_report.",
+  "name": "explain_node",
+  "parameters": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "project": {
+        "default": null,
+        "description": "Project ID (optional)",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "target": {
+        "description": "Node (file, symbol, note)",
+        "type": "string"
+      }
+    },
+    "required": [
+      "target"
+    ],
+    "type": "object"
+  }
+}

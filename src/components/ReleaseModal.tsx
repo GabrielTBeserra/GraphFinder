@@ -235,9 +235,7 @@ export const ReleaseModal: React.FC<ReleaseModalProps> = ({
 
             {renderedNotes ? (
               <div
-                className={`text-xs leading-relaxed p-3.5 rounded-xl border prose max-w-none ${
-                  'bg-surface border-line prose-invert text-ink'
-                }`}
+                className="release-notes p-3.5 rounded-xl border bg-surface border-line"
                 dangerouslySetInnerHTML={{ __html: renderedNotes }}
               />
             ) : (
