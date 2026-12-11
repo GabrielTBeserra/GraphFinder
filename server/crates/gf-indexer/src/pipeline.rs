@@ -121,7 +121,8 @@ async fn index_generation_contents(
             report.skipped_files += 1;
             continue;
         };
-        let is_markdown = file.relative_path.ends_with(".md");
+        let is_markdown = file.relative_path.ends_with(".md")
+            || file.relative_path.ends_with(".mdx");
         let parsed_code = parse_code(&file.relative_path, &content);
         if !is_markdown && parsed_code.is_none() {
             report.skipped_files += 1;
@@ -201,6 +202,28 @@ async fn index_generation_contents(
             }
         } else if let Some(parsed) = parsed_code {
             let lines = content.lines().collect::<Vec<_>>();
+            if parsed.symbols.is_empty() {
+                let chunk_content: String = content.chars().take(120_000).collect();
+                let row = create_chunk(
+                    pool,
+                    NewChunk {
+                        document_id: document.id,
+                        project_id,
+                        generation,
+                        chunk_index: 0,
+                        heading_path: vec!["document".to_string()],
+                        content: chunk_content.clone(),
+                        token_count: gf_core::estimate_tokens(&chunk_content) as i32,
+                        content_hash: gf_core::content_hash(&chunk_content),
+                        start_line: Some(1),
+                        end_line: Some(lines.len() as i32),
+                        metadata: json!({"symbol": "document", "kind": "file"}),
+                    },
+                )
+                .await?;
+                report.chunks_indexed += 1;
+                pending_embeddings.push((row.id, chunk_content));
+            }
             for (index, symbol) in parsed.symbols.iter().enumerate() {
                 let start = symbol.start_line.max(1);
                 let end = symbol.end_line.min(lines.len()).max(start);

@@ -79,7 +79,7 @@ GraphFinder supports isolated workspaces (`./vaults/<project_id>`), each with it
 
 ## 5. Multi-Language Codebase Indexing & AST-Lite Graph
 
-GraphFinder indexes entire software repositories across multiple programming languages (Rust, TypeScript, JavaScript, Python, Go, C/C++, Java, Kotlin, C#, PHP, Ruby, Swift, CSS, Shell). It parses import statements (`import`, `require`, `use`, `include`, `mod`, etc.), constructs an internal dependency graph, and creates atomic symbol embeddings for functions, classes, and structs.
+GraphFinder indexes entire software repositories across multiple programming languages — Rust, TypeScript/JavaScript (incl. `.vue`/`.svelte` SFCs), Python, Go, C, C++, Objective-C, Java, Kotlin, Scala, Groovy, C#, F#, PHP, Ruby, Swift, Dart, Elixir, Erlang, Haskell, Clojure, OCaml, Lua, Perl, R, Julia, Shell, PowerShell, SQL, Terraform/HCL, Zig, Nim, Solidity, Protobuf, GraphQL, GDScript, Assembly, CSS/SCSS/Less, HTML, XML, YAML, TOML, JSON, INI, Dockerfile, Makefile, CMake, and Markdown/MDX notes. Files without extractable symbols are still indexed as searchable whole-document chunks. It parses import statements (`import`, `require`, `use`, `include`, `mod`, etc.), constructs an internal dependency graph, and creates atomic symbol embeddings for functions, classes, and structs.
 
 ### Code Retrieval Decision Pipeline for AI Agents:
 ```
