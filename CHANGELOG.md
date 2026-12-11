@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-11
+
+### Added
+* **Broad multi-language indexing (server)**: the AST-lite parser now recognizes ~45 languages — beyond Rust, TypeScript/JavaScript, Python and Go it covers C, C++ (`.h`, `.hpp`, `.mm`, `.inl`, `.tpp`...), Objective-C, Java, Kotlin, Scala, Groovy, C#, F#, PHP, Ruby, Swift, Dart, Elixir, Erlang, Haskell, Clojure, OCaml, Lua, Perl, R, Julia, Shell, PowerShell, SQL, Terraform/HCL, Zig, Nim, Solidity, Protobuf, GraphQL, GDScript, Assembly, CSS/SCSS/Less, HTML, XML, YAML, TOML, JSON, INI, Dockerfile, Makefile and CMake.
+* **Whole-document fallback chunk**: code files without extractable symbols (configs, markup) are now indexed as a single searchable chunk instead of producing empty documents; `.mdx` files are parsed as markdown.
+
+### Fixed
+* **C/C++ indexing silently skipped**: `detect_language` returned `None` for every C/C++ extension, so repositories like Quantra had ~80% of their files dropped while the job reported `succeeded`; C/C++ now extract `#include` imports and class/struct/enum/namespace/function symbols.
+
 ## [0.25.0] - 2026-11-30
 
 ### Added
